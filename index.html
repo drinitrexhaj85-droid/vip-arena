@@ -1,115 +1,65 @@
+
 <!DOCTYPE html>
-
 <html lang="sq">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>VIP ARENA</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
-
 *{box-sizing:border-box}
-
-body{margin:0;background:#080b12;color:white;font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
-
-main{width:100%;max-width:390px;background:#121927;border:1px solid #29364b;border-radius:18px;padding:26px}
-
+body{margin:0;background:#080b12;color:white;font-family:Arial;padding:25px}
+main{max-width:400px;margin:45px auto;background:#121927;padding:25px;border-radius:18px;border:1px solid #39445a}
 h1{text-align:center;color:#e8bd55;letter-spacing:3px}
-
-p{text-align:center;color:#9eabc0}
-
-input,button{width:100%;padding:14px;margin-top:12px;border-radius:9px;font-size:16px}
-
+p{text-align:center;color:#aab5c8}
+input,button{width:100%;padding:15px;margin-top:13px;border-radius:9px;font-size:16px}
 input{background:#080e19;border:1px solid #35445b;color:white}
-
-button{background:#d6aa43;color:#10131a;border:0;font-weight:bold}
-
-#status{font-size:14px;overflow-wrap:anywhere}
-
+button{background:#d6aa43;color:#111;font-weight:bold;border:0}
+#status{overflow-wrap:anywhere;font-size:14px}
 </style>
-
 </head>
-
 <body>
-
 <main>
-
 <h1>VIP ARENA</h1>
-
 <p>VIRTUAL GAME PLATFORM</p>
-
-<p>Hyr në llogarinë tënde</p>
-
 <input id="url" placeholder="Supabase Project URL">
-
 <input id="key" placeholder="Supabase Publishable Key">
-
-<button onclick="connect()">LIDHE PLATFORMËN</button>
-
+<button id="connect">LIDHE PLATFORMËN</button>
 <hr>
-
 <input id="email" type="email" placeholder="Email">
-
 <input id="password" type="password" placeholder="Fjalëkalimi">
-
-<button onclick="login()">KYÇU</button>
-
-<p id="status">Vetëm coins virtuale. Pa para reale.</p>
-
+<button id="login">KYÇU</button>
+<p id="status">Vetëm coins virtuale.</p>
 </main>
-
 <script>
-
 let db;
-
-function connect(){
-
+const statusBox=document.getElementById('status');
+function msg(t){statusBox.textContent=t}
+document.getElementById('connect').addEventListener('click',()=>{
  const url=document.getElementById('url').value.trim();
-
  const key=document.getElementById('key').value.trim();
-
- if(!url||!key){statusText('Vendos URL dhe Publishable Key.');return}
-
+ if(!url||!key){msg('Vendos URL dhe Publishable Key.');return}
  try{
-
-  db=supabase.createClient(url,key);
-
+  db=window.supabase.createClient(url,key);
   localStorage.setItem('va_url',url);
-
   localStorage.setItem('va_key',key);
-
-  statusText('Platforma u lidh. Tani kyçu.');
-
- }catch(e){statusText('Kontrollo të dhënat.')}
-
-}
-
-function statusText(t){document.getElementById('status').textContent=t}
-
-async function login(){
-
- if(!db){connect();if(!db)return}
-
+  msg('Platforma u lidh. Tani kyçu.');
+ }catch(e){msg('Gabim: '+e.message)}
+});
+document.getElementById('login').addEventListener('click',async()=>{
+ if(!db){msg('Lidhe platformën së pari.');return}
  const email=document.getElementById('email').value.trim();
-
  const password=document.getElementById('password').value;
-
- if(!email||!password){statusText('Plotëso email dhe fjalëkalimin.');return}
-
+ if(!email||!password){msg('Plotëso email dhe fjalëkalimin.');return}
  const {error}=await db.auth.signInWithPassword({email,password});
-
- if(error){statusText('Hyrja dështoi: '+error.message);return}
-
- statusText('U kyçe me sukses! Hapi tjetër: profili dhe coins.');
-
+ msg(error?'Hyrja dështoi: '+error.message:'U kyçe me sukses!');
+});
+const u=localStorage.getItem('va_url');
+const k=localStorage.getItem('va_key');
+if(u&&k){
+ document.getElementById('url').value=u;
+ document.getElementById('key').value=k;
 }
-
-const u=localStorage.getItem('va_url'),k=localStorage.getItem('va_key');
-
-if(u&&k){document.getElementById('url').value=u;document.getElementById('key').value=k;connect()}
+</script>
+</body>
+</html>
