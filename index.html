@@ -1,115 +1,201 @@
+
 <!DOCTYPE html>
-
 <html lang="sq">
-
 <head>
-
 <meta charset="UTF-8">
-
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>VIP ARENA</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
-
 *{box-sizing:border-box}
-
-body{margin:0;background:#080b12;color:white;font-family:Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:20px}
-
-main{width:100%;max-width:390px;background:#121927;border:1px solid #29364b;border-radius:18px;padding:26px}
-
-h1{text-align:center;color:#e8bd55;letter-spacing:3px}
-
-p{text-align:center;color:#9eabc0}
-
-input,button{width:100%;padding:14px;margin-top:12px;border-radius:9px;font-size:16px}
-
-input{background:#080e19;border:1px solid #35445b;color:white}
-
-button{background:#d6aa43;color:#10131a;border:0;font-weight:bold}
-
-#status{font-size:14px;overflow-wrap:anywhere}
-
+body{margin:0;background:#080b12;color:#fff;font-family:Arial,sans-serif}
+header{padding:22px;text-align:center;background:#111827;border-bottom:1px solid #bd9844}
+h1{color:#e8bd55;letter-spacing:4px;margin:5px}
+main{max-width:850px;margin:25px auto;padding:15px}
+.card{background:#131c2b;border:1px solid #344258;border-radius:14px;padding:18px;margin:15px 0}
+h2{color:#e8bd55}
+input,button{width:100%;padding:13px;margin:7px 0;border-radius:8px;font-size:15px}
+input{background:#080e19;border:1px solid #43516a;color:white}
+button{background:#d6aa43;color:#111;font-weight:bold;border:0;cursor:pointer}
+button.red{background:#a83c3c;color:white}
+button.secondary{background:#344258;color:white}
+.player{border-top:1px solid #344258;padding:13px 0}
+.player strong{color:#e8bd55}
+.small{font-size:13px;color:#aab5c8}
+#status{color:#e8bd55;overflow-wrap:anywhere}
+.hidden{display:none}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
 </style>
-
 </head>
-
 <body>
-
-<main>
-
+<header>
 <h1>VIP ARENA</h1>
-
 <p>VIRTUAL GAME PLATFORM</p>
-
-<p>Hyr në llogarinë tënde</p>
-
+</header>
+<main>
+<section id="loginBox" class="card">
+<h2>Kyçja Admin</h2>
 <input id="url" placeholder="Supabase Project URL">
-
 <input id="key" placeholder="Supabase Publishable Key">
-
-<button onclick="connect()">LIDHE PLATFORMËN</button>
-
-<hr>
-
-<input id="email" type="email" placeholder="Email">
-
+<button id="connect">LIDHE PLATFORMËN</button>
+<input id="email" type="email" placeholder="Email i Admin-it">
 <input id="password" type="password" placeholder="Fjalëkalimi">
+<button id="login">KYÇU</button>
+<p id="status">Vetëm coins virtuale.</p>
+</section>
 
-<button onclick="login()">KYÇU</button>
+<section id="adminBox" class="hidden">
+<div class="card">
+<h2>ADMIN PANEL</h2>
+<p>Mirë se erdhe në VIP ARENA.</p>
+<button class="secondary" id="refresh">RIFRESKO LOJTARËT</button>
+<button class="red" id="logout">DIL NGA LLOGARIA</button>
+</div>
 
-<p id="status">Vetëm coins virtuale. Pa para reale.</p>
+<div class="card">
+<h2>Krijo lojtar</h2>
+<input id="newUsername" placeholder="Username">
+<input id="newPassword" type="password" placeholder="Password (minimum 8 karaktere)">
+<button id="createPlayer">KRIJO LLOGARI</button>
+</div>
 
+<div class="card">
+<h2>Menaxho lojtarët</h2>
+<div id="players">Duke ngarkuar lojtarët...</div>
+</div>
+</section>
 </main>
 
 <script>
+let db=null;
+let session=null;
+const $=id=>document.getElementById(id);
+function status(t){$("status").textContent=t;}
 
-let db;
-
-function connect(){
-
- const url=document.getElementById('url').value.trim();
-
- const key=document.getElementById('key').value.trim();
-
- if(!url||!key){statusText('Vendos URL dhe Publishable Key.');return}
-
+$("connect").onclick=()=>{
+ const url=$("url").value.trim().replace(/\/+$/,"");
+ const key=$("key").value.trim();
+ if(!url||!key){status("Vendos URL dhe Publishable Key.");return;}
  try{
+  db=window.supabase.createClient(url,key);
+  localStorage.setItem("va_url",url);
+  localStorage.setItem("va_key",key);
+  status("Platforma u lidh me sukses.");
+ }catch(e){status("Gabim: "+e.message);}
+};
 
-  db=supabase.createClient(url,key);
+const savedUrl=localStorage.getItem("va_url");
+const savedKey=localStorage.getItem("va_key");
+if(savedUrl)$("url").value=savedUrl;
+if(savedKey)$("key").value=savedKey;
 
-  localStorage.setItem('va_url',url);
-
-  localStorage.setItem('va_key',key);
-
-  statusText('Platforma u lidh. Tani kyçu.');
-
- }catch(e){statusText('Kontrollo të dhënat.')}
-
+async function api(path,body){
+ const response=await fetch(path,{
+  method:body?"POST":"GET",
+  headers:{
+   "Content-Type":"application/json",
+   "Authorization":"Bearer "+session.access_token
+  },
+  ...(body?{body:JSON.stringify(body)}:{})
+ });
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error||data.message||"Gabim në server ("+response.status+")");
+ return data;
 }
 
-function statusText(t){document.getElementById('status').textContent=t}
+$("login").onclick=async()=>{
+ if(!db){status("Lidhe platformën së pari.");return;}
+ const email=$("email").value.trim();
+ const password=$("password").value;
+ if(!email||!password){status("Plotëso email dhe fjalëkalimin.");return;}
+ status("Duke u kyçur...");
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){status("Hyrja dështoi: "+error.message);return;}
+ session=data.session;
+ status("Duke kontrolluar lejet e Admin-it...");
+ try{
+  await loadPlayers();
+  $("loginBox").classList.add("hidden");
+  $("adminBox").classList.remove("hidden");
+ }catch(e){
+  status("Nuk u hap Admin Paneli: "+e.message);
+ }
+};
 
-async function login(){
-
- if(!db){connect();if(!db)return}
-
- const email=document.getElementById('email').value.trim();
-
- const password=document.getElementById('password').value;
-
- if(!email||!password){statusText('Plotëso email dhe fjalëkalimin.');return}
-
- const {error}=await db.auth.signInWithPassword({email,password});
-
- if(error){statusText('Hyrja dështoi: '+error.message);return}
-
- statusText('U kyçe me sukses! Hapi tjetër: profili dhe coins.');
-
+async function loadPlayers(){
+ $("players").textContent="Duke ngarkuar...";
+ const data=await api("/api/admin-list");
+ const players=Array.isArray(data)?data:(data.players||[]);
+ $("players").innerHTML="";
+ if(!players.length){
+  $("players").textContent="Nuk ka lojtarë ende.";
+  return;
+ }
+ players.forEach(p=>{
+  const item=document.createElement("div");
+  item.className="player";
+  const name=document.createElement("strong");
+  name.textContent=p.username||"Lojtar";
+  const balance=document.createElement("p");
+  balance.className="small";
+  balance.textContent="Coins: "+(p.coins??0);
+  const amount=document.createElement("input");
+  amount.type="number";
+  amount.min="1";
+  amount.placeholder="Sasia e coins";
+  const row=document.createElement("div");
+  row.className="row";
+  const add=document.createElement("button");
+  add.textContent="SHTO";
+  add.onclick=()=>changeCoins(p.id,amount.value);
+  const remove=document.createElement("button");
+  remove.textContent="HIQ";
+  remove.className="red";
+  remove.onclick=()=>changeCoins(p.id,-Number(amount.value));
+  row.append(add,remove);
+  item.append(name,balance,amount,row);
+  $("players").append(item);
+ });
 }
 
-const u=localStorage.getItem('va_url'),k=localStorage.getItem('va_key');
+async function changeCoins(id,amount){
+ const n=Number(amount);
+ if(!Number.isInteger(n)||n===0){alert("Shkruaj një numër të plotë.");return;}
+ try{
+  await api("/api/admin-coins",{player_id:id,amount:n});
+  alert("Coins u ndryshuan me sukses.");
+  await loadPlayers();
+ }catch(e){alert("Gabim: "+e.message);}
+}
 
-if(u&&k){document.getElementById('url').value=u;document.getElementById('key').value=k;connect()}
+$("createPlayer").onclick=async()=>{
+ const username=$("newUsername").value.trim();
+ const password=$("newPassword").value;
+ if(!username||password.length<8){
+  alert("Vendos username dhe password me së paku 8 karaktere.");
+  return;
+ }
+ try{
+  await api("/api/admin-create-player",{username,password});
+  alert("Llogaria u krijua me sukses!");
+  $("newUsername").value="";
+  $("newPassword").value="";
+  await loadPlayers();
+ }catch(e){alert("Gabim: "+e.message);}
+};
+
+$("refresh").onclick=async()=>{
+ try{await loadPlayers();}catch(e){alert(e.message);}
+};
+
+$("logout").onclick=async()=>{
+ if(db)await db.auth.signOut();
+ session=null;
+ $("adminBox").classList.add("hidden");
+ $("loginBox").classList.remove("hidden");
+ status("U çkyçe.");
+};
+</script>
+</body>
+</html>
